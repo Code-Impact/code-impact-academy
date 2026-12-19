@@ -1,0 +1,37 @@
+# Week 14: your whole stack, one command.
+#   docker compose up --build
+#   docker compose ps          # api should become "healthy"
+#   docker compose down
+#
+# Supabase stays online (ideally your free DEV project). Values come from .env,
+# which is git-ignored — never put real keys in this file.
+
+services:
+  api:
+    build: ./backend               # the same Dockerfile you ship to AWS
+    env_file: .env
+    ports:
+      - "8000:8000"
+    healthcheck:
+      # Adjust to your backend. This one assumes Python is in the image.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  web:
+    image: node:20
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules            # keep container's node_modules separate from your laptop's
+    env_file: .env
+    environment:
+      # Your BROWSER calls the api, so this must be localhost — not http://api:8000.
+      VITE_API_URL: http://localhost:8000
+    ports:
+      - "5173:5173"
+    depends_on:
+      api:
+        condition: service_healthy

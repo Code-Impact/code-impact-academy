@@ -1,0 +1,15 @@
+date,type,duration_min,notes
+2026-11-02,run,30,easy 5k
+2026-11-03,gym,45,legs
+2026-11-04,swim,40,
+2026-11-05,swim,abc,duration is not a number
+2026-11-06,run,25,tempo
+2026-11-07,yoga,60,
+02/11/2026,run,30,date in the wrong format
+2026-11-09,gym,-20,negative duration
+2026-11-10,,35,missing type
+2026-11-11,cycle,90,long ride
+2026-11-02,run,30,duplicate of row 2
+2026-13-01,run,30,month 13 does not exist
+2026-11-13,run,2000,duration far too long
+2026-11-14,gym,50,"notes, with a comma inside quotes"

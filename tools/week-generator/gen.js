@@ -1,8 +1,30 @@
 const fs = require('fs');
 const path = require('path');
-const OUT = path.join(__dirname, '..', '..', 'weeks');
+
+// Which course part to build: `node gen.js` (Part 1, weeks 5-12) or `node gen.js part-2` (Part 2, weeks 13-20).
+const TARGETS = {
+  'part-1': {
+    content: './content.js',
+    out: path.join(__dirname, '..', '..', 'weeks'),
+    brandSub: 'Spec it · Build it · Ship it',
+    titleSuffix: 'Software Development &amp; Cloud Engineering Bootcamp',
+    footer: w => `Week ${w.num} of 12 · Spec it · build it with AI · ship it to the cloud.`,
+  },
+  'part-2': {
+    content: './content-part2.js',
+    out: path.join(__dirname, '..', '..', 'part-2', 'weeks'),
+    brandSub: 'Part 2 · Cloud &amp; features',
+    titleSuffix: 'Bootcamp Part 2: Cloud &amp; features',
+    footer: w => `Week ${w.num} · Part 2 (weeks 13–20) · Make it run like a real product.`,
+  },
+};
+const targetName = process.argv[2] || 'part-1';
+const T = TARGETS[targetName];
+if (!T){ console.error(`Unknown target "${targetName}". Use: ${Object.keys(TARGETS).join(' | ')}`); process.exit(1); }
+const OUT = T.out;
 
 const A = {
+  blue:{ txt:'#2140D6', soft:'var(--blue-soft)', softHover:'#2140D6', tint:'rgba(47,84,246,.13)', light:'#F7F9FF', sn:'#2F54F6', snShadow:'0 10px 20px -10px rgba(47,84,246,.6)', snText:'#fff', dot:'#2F54F6', focus:'#2F54F6' },
   purple:{ txt:'#7C3AED', soft:'var(--purple-soft)', softHover:'#7C3AED', tint:'rgba(124,58,237,.13)', light:'#F9F7FF', sn:'#7C3AED', snShadow:'0 10px 20px -10px rgba(124,58,237,.6)', snText:'#fff', dot:'#7C3AED', focus:'#7C3AED' },
   green:{ txt:'#0B7A54', soft:'var(--green-soft)', softHover:'#0b7a54', tint:'rgba(16,185,129,.13)', light:'#F4FBF8', sn:'#10B981', snShadow:'0 10px 20px -10px rgba(16,185,129,.5)', snText:'#fff', dot:'#10B981', focus:'#10B981' },
   amber:{ txt:'#B9770B', soft:'var(--amber-soft)', softHover:'#9A6200', tint:'rgba(245,158,11,.16)', light:'#FEFBF4', sn:'#F59E0B', snShadow:'0 10px 20px -10px rgba(245,158,11,.45)', snText:'#5a3d00', dot:'#F59E0B', focus:'#B9770B' },
@@ -163,7 +185,7 @@ function render(w){
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Week ${w.num} — ${w.title} · Software Development &amp; Cloud Engineering Bootcamp</title>
+<title>Week ${w.num} — ${w.title} · ${T.titleSuffix}</title>
 <meta name="description" content="${w.desc}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -176,7 +198,7 @@ function render(w){
   <div class="nav-inner">
     <a class="brand" href="../index.html" aria-label="Home">
       ${LOGO}
-      <span class="bt"><b>Software Development &amp; Cloud Engineering Bootcamp</b><span>Spec it · Build it · Ship it</span></span>
+      <span class="bt"><b>Software Development &amp; Cloud Engineering Bootcamp</b><span>${T.brandSub}</span></span>
     </a>
     <a class="nav-back" href="../index.html#roadmap">← Roadmap</a>
   </div>
@@ -247,9 +269,9 @@ ${toc}
   <div class="wrap foot">
     <a class="brand" href="../index.html" style="margin-right:0">
       ${LOGO_MINI}
-      <span class="bt"><b>Software Development &amp; Cloud Engineering Bootcamp</b><span>Spec it · Build it · Ship it</span></span>
+      <span class="bt"><b>Software Development &amp; Cloud Engineering Bootcamp</b><span>${T.brandSub}</span></span>
     </a>
-    <p>Week ${w.num} of 12 · Spec it · build it with AI · ship it to the cloud.</p>
+    <p>${T.footer(w)}</p>
   </div>
 </footer>
 
@@ -258,7 +280,8 @@ ${toc}
 `;
 }
 
-const weeks = require('./content.js');
+const weeks = require(T.content);
+fs.mkdirSync(OUT, { recursive: true });
 for (const w of weeks){
   const file = `${OUT}/week-${w.num}.html`;
   fs.writeFileSync(file, render(w));

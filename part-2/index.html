@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Part 2: Cloud &amp; features — Software Development and Cloud Engineering Bootcamp</title>
+<meta name="description" content="Part 2, weeks 13–20: rebuild your fitness tracker infrastructure with Terraform, deploy it automatically, add CSV import (S3) and a weekly email (Lambda + SES), then monitor, secure and stage it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FFFFFF; --bg-soft:#F6F8FE; --card:#FFFFFF;
+    --ink:#101A3D; --body:#5A6480; --muted:#8A93A8; --line:#E9ECF7;
+    --blue:#2F54F6; --blue-ink:#2140D6; --blue-soft:#EBEFFF;
+    --purple:#7C3AED; --purple-soft:#F2ECFE;
+    --green:#10B981; --green-soft:#E4F6EF;
+    --amber:#F59E0B; --amber-soft:#FDF1DA;
+    --cyan:#0EA5E9; --cyan-soft:#E4F5FE;
+    --shadow:0 12px 34px -14px rgba(31,45,90,.18);
+    --shadow-lift:0 26px 50px -20px rgba(31,45,90,.28);
+    --radius:18px; --wrap:1160px;
+    --display:"Sora",system-ui,sans-serif; --font:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);font-size:16.5px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  h1,h2,h3,h4{font-family:var(--display);color:var(--ink);line-height:1.14;margin:0;font-weight:700}
+  p{margin:0 0 1rem}
+  .wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
+  .eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--blue);font-weight:600;margin:0 0 .8rem;display:flex;align-items:center;gap:10px}
+  .eyebrow::after{content:"";height:2px;width:34px;background:var(--blue);border-radius:2px;opacity:.5}
+  code{font-family:var(--mono);font-size:.88em;background:var(--blue-soft);color:var(--blue-ink);padding:1px 7px;border-radius:6px}
+
+  /* NAV */
+  .nav{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.86);backdrop-filter:saturate(140%) blur(10px);border-bottom:1px solid var(--line)}
+  .nav-inner{display:flex;align-items:center;gap:18px;height:72px;max-width:var(--wrap);margin:0 auto;padding:0 24px}
+  .brand{display:flex;align-items:center;gap:11px;text-decoration:none;margin-right:auto;min-width:0}
+  .brand .logo{width:38px;height:38px;flex:none}
+  .brand .bt{display:flex;flex-direction:column;line-height:1.05;min-width:0}
+  .brand .bt b{font-family:var(--display);font-weight:700;color:var(--ink);font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand .bt span{font-size:.72rem;color:var(--muted);font-weight:500}
+  .nav-links{display:flex;gap:2px;align-items:center}
+  .nav-links a{text-decoration:none;font-weight:600;font-size:.9rem;color:var(--body);padding:9px 13px;border-radius:10px;transition:.16s;white-space:nowrap}
+  .nav-links a:hover{color:var(--ink);background:var(--blue-soft)}
+  .nav-cta{background:var(--blue)!important;color:#fff!important;box-shadow:0 8px 18px -8px rgba(47,84,246,.6)}
+  .nav-cta:hover{background:var(--blue-ink)!important}
+  .menu-btn{display:none;border:0;background:var(--blue-soft);color:var(--blue);width:44px;height:44px;border-radius:12px;font-size:1.3rem;cursor:pointer}
+  @media (max-width:1040px){
+    .brand .bt b{font-size:.95rem;white-space:normal}
+    .nav-links{position:absolute;top:72px;left:0;right:0;flex-direction:column;align-items:stretch;background:#fff;border-bottom:1px solid var(--line);padding:10px 16px 16px;gap:2px;display:none}
+    .nav-links.open{display:flex}
+    .nav-links a{padding:12px 14px}
+    .menu-btn{display:block}
+  }
+
+  /* HERO */
+  .hero-bg{background:
+     radial-gradient(60% 60% at 85% 0%, rgba(124,58,237,.10), transparent 60%),
+     radial-gradient(55% 55% at 10% 5%, rgba(47,84,246,.10), transparent 55%),
+     linear-gradient(180deg,#F7F9FF, #FFFFFF 70%);}
+  .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;padding:64px 0 44px}
+  @media (max-width:900px){.hero{grid-template-columns:1fr;gap:24px;padding:44px 0 30px}}
+  .pill{display:inline-flex;align-items:center;gap:0;background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 6px;box-shadow:var(--shadow);margin-bottom:24px;font-size:.82rem;font-weight:600;color:var(--ink)}
+  .pill .seg{display:inline-flex;align-items:center;gap:7px;padding:0 14px;color:var(--body)}
+  .pill .seg svg{color:var(--blue)}
+  .pill .seg + .seg{border-left:1px solid var(--line)}
+  h1.big{font-size:clamp(2.5rem,5.6vw,3.9rem);font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+  h1.big .b{color:var(--blue)} h1.big .p{color:var(--purple)}
+  .hero p.sub{font-size:1.15rem;color:var(--body);max-width:52ch;margin:20px 0 28px}
+  .cta{display:flex;flex-wrap:wrap;gap:12px}
+  .btn{display:inline-flex;align-items:center;gap:9px;text-decoration:none;font-weight:600;padding:14px 22px;border-radius:12px;transition:.16s;font-size:1rem;cursor:pointer;border:0;font-family:var(--font)}
+  .btn-primary{background:var(--blue);color:#fff;box-shadow:0 12px 24px -10px rgba(47,84,246,.6)}
+  .btn-primary:hover{transform:translateY(-2px);background:var(--blue-ink)}
+  .btn-ghost{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow)}
+  .btn-ghost:hover{transform:translateY(-2px);border-color:var(--blue);color:var(--blue)}
+  .hero-art{width:100%;height:auto}
+  @media (max-width:900px){.hero-art{max-width:460px;margin:0 auto;display:block}}
+
+  /* LOGO ROW */
+  .logos{padding:8px 0 56px}
+  .logo-row{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+  @media (max-width:900px){.logo-row{grid-template-columns:repeat(3,1fr)}}
+  @media (max-width:520px){.logo-row{grid-template-columns:repeat(2,1fr)}}
+  .lgc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 10px;text-align:center;box-shadow:var(--shadow);transition:.16s}
+  .lgc:hover{transform:translateY(-3px);box-shadow:var(--shadow-lift)}
+  .lgc .ic{height:30px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+  .lgc .nm{font-size:.82rem;font-weight:600;color:var(--ink)}
+  .lgc .sm{font-size:.66rem;color:var(--muted);font-family:var(--mono)}
+
+  /* SECTION SHELL */
+  section{padding:60px 0}
+  .soft{background:var(--bg-soft)}
+  .center{text-align:center;max-width:60ch;margin:0 auto 40px}
+  .center .eyebrow{justify-content:center}
+  .center h2{font-size:clamp(1.8rem,3.6vw,2.5rem);font-weight:700}
+  .center p{color:var(--body);font-size:1.06rem;margin-top:12px}
+  .sec-head{max-width:62ch;margin-bottom:36px}
+  .sec-head h2{font-size:clamp(1.8rem,3.6vw,2.5rem);font-weight:700}
+  .sec-head p{color:var(--body);font-size:1.06rem;margin-top:12px}
+  .u-line{width:44px;height:3px;background:var(--blue);border-radius:2px;margin:14px auto 0}
+
+  /* STEP CARDS (how you work) */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  @media (max-width:860px){.steps{grid-template-columns:1fr}}
+  .step{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:26px;box-shadow:var(--shadow);transition:.18s}
+  .step:hover{transform:translateY(-4px);box-shadow:var(--shadow-lift)}
+  .step .top{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+  .step .circ{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:1.3rem;flex:none}
+  .step .no{font-family:var(--mono);font-weight:600;font-size:1.5rem}
+  .step h3{font-size:1.16rem;margin-top:4px}
+  .step p{margin:6px 0 0;font-size:.95rem;color:var(--body)}
+  .slider{display:flex;align-items:center;gap:0;margin-top:22px}
+  .slider .ln{height:3px;flex:1;background:var(--line);border-radius:2px}
+  .slider .dot{width:11px;height:11px;border-radius:50%;background:var(--line);flex:none}
+  .slider .dot.on{background:currentColor}
+  .s-blue{color:var(--blue)} .s-green{color:var(--green)} .s-purple{color:var(--purple)}
+  .s-blue .circ{background:var(--blue)} .s-green .circ{background:var(--green)} .s-purple .circ{background:var(--purple)}
+  .s-blue .no{color:var(--blue)} .s-green .no{color:var(--green)} .s-purple .no{color:var(--purple)}
+
+  /* WHAT THIS IS (split + video) */
+  .split2{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+  @media (max-width:880px){.split2{grid-template-columns:1fr;gap:28px}}
+  .checks{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:14px}
+  .checks li{display:flex;gap:12px;align-items:flex-start;font-size:1rem;color:var(--ink);font-weight:500}
+  .checks .ck{width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:.8rem;flex:none;margin-top:1px}
+  .video{position:relative;border-radius:22px;overflow:hidden;box-shadow:var(--shadow-lift);background:
+      radial-gradient(120% 120% at 80% 10%, #26307a, #0F1B3D 60%);
+      aspect-ratio:16/10;border:1px solid #26315f;cursor:pointer;display:block;width:100%;text-align:left}
+  .video .glow{position:absolute;inset:0;background:radial-gradient(60% 60% at 78% 30%, rgba(124,58,237,.35), transparent 60%)}
+  .video .txt{position:absolute;left:26px;top:26px;color:#fff}
+  .video .txt .t{font-family:var(--display);font-weight:700;font-size:1.3rem}
+  .video .txt .s{color:#B9C2F0;font-size:.92rem}
+  .video .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:74px;height:74px;border-radius:50%;background:rgba(255,255,255,.16);backdrop-filter:blur(4px);display:grid;place-items:center;border:1px solid rgba(255,255,255,.3)}
+  .video .play::after{content:"";border-left:20px solid #fff;border-top:12px solid transparent;border-bottom:12px solid transparent;margin-left:6px}
+  .video .time{position:absolute;left:26px;bottom:22px;color:#C7CFF3;font-family:var(--mono);font-size:.82rem}
+  .video .deco{position:absolute;right:-20px;bottom:-20px;opacity:.5}
+  .video .video-el{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#0F1B3D;border:0;display:block}
+  .video .facade{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;cursor:pointer;text-align:left;transition:opacity .3s ease}
+  .video.playing .facade{opacity:0;pointer-events:none}
+  .video .play{transition:transform .16s ease,background .16s ease}
+  .video .facade:hover .play{transform:translate(-50%,-50%) scale(1.06);background:rgba(255,255,255,.24)}
+
+  /* FEATURE STRIP */
+  .strip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:10px;box-shadow:var(--shadow)}
+  @media (max-width:860px){.strip{grid-template-columns:1fr 1fr}}
+  @media (max-width:480px){.strip{grid-template-columns:1fr}}
+  .feat{display:flex;gap:12px;align-items:flex-start;padding:14px 16px}
+  .feat .fic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:none;font-size:1.1rem}
+  .feat b{color:var(--ink);font-family:var(--display);font-weight:600;font-size:.96rem;display:block}
+  .feat span{font-size:.84rem;color:var(--body)}
+
+  /* OUTCOME GRID */
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  @media (max-width:860px){.grid3{grid-template-columns:1fr 1fr}}
+  @media (max-width:560px){.grid3{grid-template-columns:1fr}}
+  .out{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow);transition:.18s}
+  .out:hover{transform:translateY(-4px);box-shadow:var(--shadow-lift)}
+  .out .ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:1.3rem;margin-bottom:14px}
+  .out h3{font-size:1.12rem;margin-bottom:6px}
+  .out p{margin:0;color:var(--body);font-size:.94rem}
+
+  /* METHOD PIPELINE */
+  .method{display:flex;flex-wrap:wrap;gap:12px}
+  .stage{flex:1 1 150px;min-width:150px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow);border-top:4px solid var(--blue)}
+  .stage .sn{font-family:var(--mono);font-size:.7rem;font-weight:600;color:var(--muted)}
+  .stage .si{font-size:1.5rem;margin:6px 0 4px}
+  .stage h3{font-size:1.02rem}
+  .stage p{margin:5px 0 0;font-size:.84rem;color:var(--body)}
+  .stage.st-purple{border-top-color:var(--purple)} .stage.st-amber{border-top-color:var(--amber)} .stage.st-green{border-top-color:var(--green)}
+  .flow-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:32px}
+  @media (max-width:860px){.flow-grid{grid-template-columns:1fr 1fr}}
+  @media (max-width:520px){.flow-grid{grid-template-columns:1fr}}
+  .flow{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow)}
+  .flow .n{font-family:var(--mono);font-size:.72rem;font-weight:600;color:var(--muted)}
+  .flow .big{font-size:1.7rem;margin:6px 0 2px}
+  .flow h3{font-size:1.02rem} .flow p{margin:4px 0 0;font-size:.9rem;color:var(--body)}
+  .flow.f1{border-bottom:4px solid var(--blue)} .flow.f2{border-bottom:4px solid var(--purple)}
+  .flow.f3{border-bottom:4px solid var(--green)} .flow.f4{border-bottom:4px solid var(--amber)}
+
+  .rule{margin-top:26px;background:linear-gradient(120deg,#131f45,#0F1B3D);color:#fff;border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow-lift)}
+  .rule .k{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:#8FA6FF;font-weight:600}
+  .rule p{margin:8px 0 0;font-size:1.1rem;font-family:var(--display);font-weight:600;line-height:1.45}
+
+  /* ROADMAP */
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:26px}
+  .lg{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;font-weight:600;color:var(--body);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 13px}
+  .lg .sw{width:12px;height:12px;border-radius:4px}
+  .roadmap{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:820px){.roadmap{grid-template-columns:1fr}}
+  .wk{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px 22px 20px;box-shadow:var(--shadow);position:relative;overflow:hidden;transition:.18s;border-left:5px solid var(--blue)}
+  .wk:hover{transform:translateY(-4px);box-shadow:var(--shadow-lift)}
+  .wk .top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .wk .num{font-family:var(--mono);font-weight:600;font-size:.8rem;color:#fff;background:var(--blue);border-radius:9px;padding:6px 10px;flex:none}
+  .wk h3{font-size:1.14rem}
+  .wk .meta{display:grid;gap:10px}
+  .wk .row{display:flex;gap:9px;font-size:.9rem}
+  .wk .row .lab{font-family:var(--mono);font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;flex:none;width:58px;padding-top:3px}
+  .wk .row .val{color:var(--ink)}
+  .wk .row .val b{font-weight:600}
+  .wk .badge{position:absolute;top:16px;right:16px;font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:4px 9px;border-radius:999px}
+  .p-found{border-left-color:var(--blue)} .p-found .num{background:var(--blue)}
+  .p-front{border-left-color:var(--purple)} .p-front .num{background:var(--purple)}
+  .p-back{border-left-color:var(--green)} .p-back .num{background:var(--green)}
+  .p-ship{border-left-color:var(--amber)} .p-ship .num{background:var(--amber);color:#5a3d00}
+  .wk.checkpoint{background:linear-gradient(180deg,#fff,#FBFCFF);border-style:dashed}
+  .wk-link{display:inline-flex;align-items:center;gap:6px;margin-top:16px;font-weight:600;font-size:.9rem;color:var(--blue);text-decoration:none;transition:.16s}
+  .wk-link:hover{gap:10px;color:var(--blue-ink)}
+
+  .note{display:flex;gap:14px;align-items:flex-start;background:var(--blue-soft);border-radius:14px;padding:18px 20px;border:1px solid #DCE3FF}
+  .note.warn{background:var(--amber-soft);border-color:#F6E3BE}
+  .note .i{font-size:1.3rem;line-height:1}
+  .note p{margin:0;font-size:.97rem;color:#3A4468}
+  .note b{color:var(--blue-ink)} .note.warn b{color:#9A6200}
+
+  /* RUNS */
+  .runs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media (max-width:760px){.runs{grid-template-columns:1fr}}
+  .run{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow)}
+  .run .env{font-family:var(--mono);font-size:.68rem;font-weight:600;padding:3px 9px;border-radius:6px;display:inline-block;margin-bottom:10px}
+  .env-online{background:var(--green-soft);color:#0b7a54}
+  .env-local{background:var(--amber-soft);color:#9A6200}
+  .run h3{font-size:1.1rem}
+  .run .svc{font-family:var(--mono);font-size:.8rem;color:var(--blue);font-weight:600;margin:2px 0 8px}
+  .run p{margin:0;font-size:.92rem;color:var(--body)}
+
+  /* STACK LINK CARDS */
+  .lib-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  @media (max-width:760px){.lib-grid{grid-template-columns:1fr}}
+  .lib{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow);transition:.18s;text-decoration:none;color:inherit;display:block}
+  .lib:hover{transform:translateY(-3px);box-shadow:var(--shadow-lift);border-color:var(--blue)}
+  .lib .h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .lib h3{font-size:1.1rem}
+  .lib .when{font-family:var(--mono);font-size:.66rem;font-weight:600;color:#fff;padding:4px 9px;border-radius:8px;white-space:nowrap}
+  .lib p{margin:0;color:var(--body);font-size:.92rem}
+  .lib .arrow{color:var(--blue);font-weight:700}
+
+  /* ASSESSMENT */
+  .split{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;align-items:start}
+  @media (max-width:820px){.split{grid-template-columns:1fr}}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .panel .ph{padding:18px 22px;border-bottom:1px solid var(--line);font-family:var(--display);font-weight:700;font-size:1.08rem;color:var(--ink)}
+  .abar{padding:16px 22px;border-bottom:1px solid var(--line)}
+  .abar:last-child{border-bottom:0}
+  .abar .l{display:flex;justify-content:space-between;font-weight:600;margin-bottom:8px;font-size:.93rem;color:var(--ink)}
+  .abar .l span:last-child{font-family:var(--mono);color:var(--blue)}
+  .abar .track{height:9px;background:var(--blue-soft);border-radius:99px;overflow:hidden}
+  .abar .fill{height:100%;border-radius:99px}
+  .abar small{display:block;color:var(--body);font-size:.82rem;margin-top:7px}
+  .demo{list-style:none;padding:0;margin:0}
+  .demo li{padding:13px 22px;border-bottom:1px solid var(--line);display:flex;gap:12px;font-size:.94rem;color:var(--ink)}
+  .demo li:last-child{border-bottom:0}
+  .demo .s{font-family:var(--mono);font-weight:600;color:var(--purple);flex:none}
+
+  /* SETUP */
+  .start-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media (max-width:820px){.start-grid{grid-template-columns:1fr}}
+  .check{list-style:none;padding:0;margin:0;display:grid;gap:11px}
+  .check li{display:flex;gap:11px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 15px;box-shadow:var(--shadow);font-size:.94rem;color:var(--ink)}
+  .check .tick{color:var(--green);font-weight:800;flex:none}
+  .kick .kr{display:flex;gap:14px;padding:12px 0;border-bottom:1px dashed var(--line);font-size:.93rem}
+  .kick .kr:last-child{border-bottom:0}
+  .kick .kt{font-family:var(--mono);font-size:.78rem;font-weight:600;color:var(--blue);flex:none;width:78px}
+
+  footer{padding:52px 0 44px;border-top:1px solid var(--line);margin-top:20px;background:var(--bg-soft)}
+  .foot{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between;align-items:center}
+  .foot p{margin:0;color:var(--body);font-size:.9rem}
+
+  .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
+  .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
+  :focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:6px}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="Home">
+      <svg class="logo" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="48" y2="48"><stop offset="0" stop-color="#2F54F6"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs>
+        <path d="M16 24c0-5 3.6-9 8-9s8 4 8 9-3.6 9-8 9c-3 0-5-1.8-6.4-4" stroke="url(#lg)" stroke-width="5" stroke-linecap="round" fill="none"/>
+        <path d="M32 24c0-5-3.6-9-8-9-3 0-5 1.8-6.4 4" stroke="#2F54F6" stroke-width="5" stroke-linecap="round" fill="none" opacity=".5"/>
+        <circle cx="24" cy="24" r="22" stroke="url(#lg)" stroke-width="2.4" opacity=".18"/>
+      </svg>
+      <span class="bt"><b>Software Development &amp; Cloud Engineering Bootcamp</b><span>Part 2 · Cloud &amp; features</span></span>
+    </a>
+    <button class="menu-btn" aria-label="Menu" aria-expanded="false" id="menuBtn">☰</button>
+    <div class="nav-links" id="navLinks">
+      <a href="#start">Start here</a>
+      <a href="#method">How it works</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="#stack">Stack</a>
+      <a href="#deploy">Where it runs</a>
+      <a href="#setup" class="nav-cta">Get started →</a>
+    </div>
+  </div>
+</nav>
+
+<div class="hero-bg">
+  <header class="wrap hero" id="top">
+    <div>
+      <span class="pill">
+        <span class="seg"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg> 8 weeks · Part 2</span>
+        <span class="seg"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 15a4 4 0 010-8 5.5 5.5 0 0110.5-1.5A4 4 0 1118 15z"/></svg> Cloud + features</span>
+        <span class="seg"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> ~8–10 hrs / week</span>
+      </span>
+      <h1 class="big">Your app works. Now make it <span class="b">run like a real product.</span> <span class="p">Built from code.</span></h1>
+      <p class="sub">Part 2 picks up where week 12 ended. You keep your own fitness tracker and take it further: infrastructure written as code, a pipeline that deploys itself, two new features that need new cloud services, monitoring, security and a staging environment.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#roadmap">See the 8-week pipeline →</a>
+        <a class="btn btn-ghost" href="../index.html">← Back to Part 1</a>
+      </div>
+    </div>
+    <div>
+      <svg class="hero-art" viewBox="0 0 560 470" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A laptop running infrastructure code, with cloud, storage, schedule and alert cards floating around it">
+        <defs>
+          <linearGradient id="plat" x1="90" y1="330" x2="470" y2="430" gradientUnits="userSpaceOnUse"><stop stop-color="#E7ECFF"/><stop offset="1" stop-color="#DCE4FF"/></linearGradient>
+          <linearGradient id="scr" x1="175" y1="150" x2="385" y2="300" gradientUnits="userSpaceOnUse"><stop stop-color="#16224E"/><stop offset="1" stop-color="#0F1B3D"/></linearGradient>
+          <linearGradient id="deck" x1="110" y1="300" x2="450" y2="345" gradientUnits="userSpaceOnUse"><stop stop-color="#D3DCFA"/><stop offset="1" stop-color="#B9C6F3"/></linearGradient>
+          <linearGradient id="bl" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2F54F6"/><stop offset="1" stop-color="#7C3AED"/></linearGradient>
+        </defs>
+        <!-- platform -->
+        <ellipse cx="280" cy="388" rx="188" ry="52" fill="url(#plat)"/>
+        <ellipse cx="280" cy="398" rx="150" ry="34" fill="#CBD6F7" opacity=".55"/>
+        <!-- laptop deck -->
+        <path d="M150 300 L410 300 L452 344 L108 344 Z" fill="url(#deck)"/>
+        <path d="M108 344 L452 344 L452 352 Q452 360 442 360 L118 360 Q108 360 108 352 Z" fill="#A7B6EC"/>
+        <rect x="246" y="308" width="68" height="10" rx="5" fill="#C2CEF3"/>
+        <!-- screen -->
+        <rect x="171" y="146" width="218" height="150" rx="14" fill="#22315F"/>
+        <rect x="179" y="154" width="202" height="134" rx="9" fill="url(#scr)"/>
+        <!-- terraform-ish code lines -->
+        <rect x="192" y="170" width="52" height="7" rx="3.5" fill="#9B7BFF"/>
+        <rect x="250" y="170" width="70" height="7" rx="3.5" fill="#37D3A6"/>
+        <rect x="204" y="186" width="40" height="7" rx="3.5" fill="#5B7CFF"/>
+        <rect x="250" y="186" width="56" height="7" rx="3.5" fill="#3A4A82"/>
+        <rect x="204" y="202" width="30" height="7" rx="3.5" fill="#5B7CFF"/>
+        <rect x="240" y="202" width="64" height="7" rx="3.5" fill="#FCB44B"/>
+        <rect x="192" y="218" width="10" height="7" rx="3.5" fill="#9B7BFF"/>
+        <rect x="192" y="234" width="52" height="7" rx="3.5" fill="#9B7BFF"/>
+        <rect x="250" y="234" width="48" height="7" rx="3.5" fill="#37D3A6"/>
+        <!-- apply badge -->
+        <rect x="318" y="252" width="56" height="28" rx="8" fill="url(#bl)"/>
+        <text x="346" y="271" font-family="JetBrains Mono, monospace" font-size="12" fill="#fff" text-anchor="middle" font-weight="600">apply</text>
+
+        <!-- floating: cloud -->
+        <g>
+          <rect x="418" y="96" width="76" height="76" rx="18" fill="#fff" stroke="#E7ECFF"/>
+          <path d="M444 142c-6 0-11-5-11-11 0-5 4-10 10-11 2-6 8-10 14-10 8 0 14 6 15 13 5 .3 9 4 9 9 0 6-5 10-11 10z" fill="#DCE6FF"/>
+          <path d="M444 142c-6 0-11-5-11-11 0-5 4-10 10-11 2-6 8-10 14-10 8 0 14 6 15 13 5 .3 9 4 9 9 0 6-5 10-11 10z" stroke="#2F54F6" stroke-width="2.4" fill="none"/>
+        </g>
+        <!-- floating: storage bucket -->
+        <g>
+          <rect x="446" y="238" width="74" height="74" rx="18" fill="#fff" stroke="#E7ECFF"/>
+          <ellipse cx="483" cy="260" rx="20" ry="6" fill="#EDE7FE" stroke="#7C3AED" stroke-width="2.2"/>
+          <path d="M463 260l4 30c1 4 8 6 16 6s15-2 16-6l4-30" stroke="#7C3AED" stroke-width="2.2" fill="none"/>
+        </g>
+        <!-- floating: clock (schedule) -->
+        <g>
+          <rect x="60" y="196" width="74" height="74" rx="18" fill="#fff" stroke="#E7ECFF"/>
+          <circle cx="97" cy="233" r="19" stroke="#10B981" stroke-width="2.6" fill="#E4F6EF"/>
+          <path d="M97 221v12l8 5" stroke="#0E9E70" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+        </g>
+        <!-- floating: alert bell -->
+        <g>
+          <rect x="78" y="98" width="64" height="64" rx="16" fill="#fff" stroke="#E7ECFF"/>
+          <path d="M100 140h20M103 136v-10a7 7 0 0114 0v10l3 4h-20z" stroke="#F59E0B" stroke-width="2.4" stroke-linejoin="round" fill="#FDF1DA"/>
+        </g>
+        <!-- dotted connectors -->
+        <path d="M150 150 Q120 160 110 190" stroke="#B9C6F3" stroke-width="2" stroke-dasharray="3 6" fill="none"/>
+        <path d="M410 150 Q440 150 452 132" stroke="#B9C6F3" stroke-width="2" stroke-dasharray="3 6" fill="none"/>
+        <path d="M420 260 Q446 268 452 276" stroke="#B9C6F3" stroke-width="2" stroke-dasharray="3 6" fill="none"/>
+        <circle cx="150" cy="150" r="3" fill="#2F54F6"/>
+        <circle cx="410" cy="150" r="3" fill="#7C3AED"/>
+      </svg>
+    </div>
+  </header>
+
+  <!-- LOGO ROW -->
+  <div class="wrap logos">
+    <div class="logo-row">
+      <div class="lgc reveal"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="#7C3AED"><path d="M3 2l6 3.5v7L3 9zM10 6l6 3.5v7L10 13zM17 9.5l4-2.3v7l-4 2.3zM10 14l6 3.5V22l-6-3.5z"/></svg></div><div class="nm">Terraform</div><div class="sm">infra as code</div></div>
+      <div class="lgc reveal"><div class="ic"><svg width="26" height="24" viewBox="0 0 24 24" fill="#2F54F6"><rect x="3" y="10" width="3" height="3"/><rect x="7" y="10" width="3" height="3"/><rect x="11" y="10" width="3" height="3"/><rect x="7" y="6" width="3" height="3"/><rect x="11" y="6" width="3" height="3"/><path d="M2 13h16c0 3-2 5-6 5-3 0-5-1-6-3-2 .3-3-.5-4-2z"/></svg></div><div class="nm">Docker Compose</div><div class="sm">local stack</div></div>
+      <div class="lgc reveal"><div class="ic"><svg width="26" height="24" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.2"><path d="M3 12c0-2.5 2-4.5 4.5-4.5S12 9.5 12 12s2 4.5 4.5 4.5S21 14.5 21 12s-2-4.5-4.5-4.5S12 9.5 12 12"/></svg></div><div class="nm">GitHub Actions</div><div class="sm">CI/CD + OIDC</div></div>
+      <div class="lgc reveal"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6l1.6 13c.2 1.7 3 3 6.4 3s6.2-1.3 6.4-3L20 6"/></svg></div><div class="nm">Amazon S3</div><div class="sm">file storage</div></div>
+      <div class="lgc reveal"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21l6-12-2-5H5M11 9l4 12h4"/></svg></div><div class="nm">Lambda + SES</div><div class="sm">serverless + email</div></div>
+      <div class="lgc reveal"><div class="ic"><svg width="26" height="24" viewBox="0 0 24 24" fill="none" stroke="#2F54F6" stroke-width="2.2" stroke-linecap="round"><path d="M3 17l5-6 4 4 4-7 5 6"/><path d="M3 21h18"/></svg></div><div class="nm">CloudWatch</div><div class="sm">logs + alarms</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- HOW YOU WORK -->
+<section class="soft" id="loop">
+  <div class="wrap">
+    <div class="center reveal">
+      <h2>Every week, you will…</h2>
+      <div class="u-line"></div>
+    </div>
+    <div class="steps">
+      <div class="step s-blue reveal">
+        <div class="top"><span class="circ">📝</span><span class="no">01</span></div>
+        <h3>Spec &amp; design it</h3>
+        <p>Every feature and every cloud change starts in writing — a feature spec, your <code>ARCH.md</code>, your infra inventory.</p>
+        <div class="slider"><span class="dot on"></span><span class="ln"></span><span class="dot"></span><span class="ln"></span><span class="dot"></span></div>
+      </div>
+      <div class="step s-green reveal">
+        <div class="top"><span class="circ">🧱</span><span class="no">02</span></div>
+        <h3>Build it — as code</h3>
+        <p>Direct AI agents to write the app <em>and</em> the infrastructure. Read every <code>terraform plan</code> before you apply it.</p>
+        <div class="slider"><span class="dot"></span><span class="ln"></span><span class="dot on"></span><span class="ln"></span><span class="dot"></span></div>
+      </div>
+      <div class="step s-purple reveal">
+        <div class="top"><span class="circ">🎤</span><span class="no">03</span></div>
+        <h3>Ship &amp; operate it</h3>
+        <p>Merge and let the pipeline deploy. Then a 5-minute demo: show it, explain it, and show how you'd know if it broke.</p>
+        <div class="slider"><span class="dot"></span><span class="ln"></span><span class="dot"></span><span class="ln"></span><span class="dot on"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHAT THIS IS -->
+<section id="start">
+  <div class="wrap">
+    <div class="split2">
+      <div class="reveal">
+        <p class="eyebrow">Start here</p>
+        <h2 style="font-size:clamp(1.7rem,3.4vw,2.3rem)">What Part 2 is<br>(and what it builds on)</h2>
+        <p style="margin-top:14px">Part 1 got your app onto the internet. Part 2 is about everything real teams do <em>after</em> that: rebuilding infrastructure from code, deploying without touching a laptop, adding features that need new cloud services, and knowing when something breaks. It's still individual work, and it's still your own app.</p>
+        <ul class="checks">
+          <li><span class="ck">✓</span><span>Same project — you keep extending <b>your</b> fitness tracker.</span></li>
+          <li><span class="ck">✓</span><span>Every new feature needs a new cloud skill — you learn them together.</span></li>
+          <li><span class="ck">✓</span><span>Less step-by-step, more goals and acceptance criteria. You're ready for it.</span></li>
+        </ul>
+      </div>
+      <div class="panel reveal">
+        <div class="ph">From Part 1 → to Part 2</div>
+        <div class="kick" style="padding:6px 22px 14px">
+          <div class="kr"><span class="kt">AWS</span><span>Set up by hand, then torn down → <b>rebuilt from Terraform</b> with one command.</span></div>
+          <div class="kr"><span class="kt">Docker</span><span>One container → <b>the whole stack</b> with Compose.</span></div>
+          <div class="kr"><span class="kt">CI/CD</span><span>Front end only, image pushed by hand → <b>merge deploys the backend</b>, no stored keys.</span></div>
+          <div class="kr"><span class="kt">Features</span><span>Log workouts → <b>CSV import</b> (S3) and a <b>weekly email</b> (Lambda).</span></div>
+          <div class="kr"><span class="kt">Running</span><span>Nobody watching → <b>logs, alarms, a runbook</b> and an incident drill.</span></div>
+          <div class="kr"><span class="kt">Security</span><span>Shortcuts allowed → <b>least privilege, Secrets Manager, staging</b>.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEATURE STRIP -->
+    <div class="strip reveal" style="margin-top:34px">
+      <div class="feat"><span class="fic" style="background:var(--blue-soft);color:var(--blue)">🧱</span><div><b>Infra as code</b><span>Destroy and rebuild at will</span></div></div>
+      <div class="feat"><span class="fic" style="background:var(--green-soft);color:var(--green)">🔁</span><div><b>Self-deploying</b><span>A merge is a release</span></div></div>
+      <div class="feat"><span class="fic" style="background:var(--purple-soft);color:var(--purple)">✨</span><div><b>Real features</b><span>Uploads and scheduled email</span></div></div>
+      <div class="feat"><span class="fic" style="background:var(--amber-soft);color:#B9770B">📟</span><div><b>Operated</b><span>Alarms, runbook, staging</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- BY THE END -->
+<section class="soft">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow">By the end</p>
+      <h2>What you'll walk away knowing</h2>
+      <p>The skills junior cloud engineers use every day — practised on the app you already know inside out.</p>
+    </div>
+    <div class="grid3">
+      <div class="out reveal"><div class="ic" style="background:var(--blue-soft)">🧱</div><h3>Infrastructure as code</h3><p>Describe AWS resources in Terraform, read a plan, and destroy and rebuild an environment safely.</p></div>
+      <div class="out reveal"><div class="ic" style="background:var(--amber-soft)">🔁</div><h3>Continuous delivery</h3><p>A pipeline that tests, builds and deploys your container — signing in to AWS with OIDC, not stored keys.</p></div>
+      <div class="out reveal"><div class="ic" style="background:var(--purple-soft)">🗂️</div><h3>Cloud storage</h3><p>Private S3 buckets, presigned upload links and lifecycle rules — the standard way to handle files.</p></div>
+      <div class="out reveal"><div class="ic" style="background:var(--green-soft)">⏰</div><h3>Serverless &amp; scheduling</h3><p>Lambda functions triggered on a schedule, sending email through SES, safe to run twice.</p></div>
+      <div class="out reveal"><div class="ic" style="background:var(--cyan-soft)">📟</div><h3>Monitoring &amp; incidents</h3><p>Structured logs, alarms, a runbook — and the calm process of finding and fixing a real fault.</p></div>
+      <div class="out reveal"><div class="ic" style="background:var(--blue-soft)">🛡️</div><h3>Security &amp; environments</h3><p>Least-privilege IAM, Secrets Manager, rate limiting, and a staging environment from the same code.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- METHOD -->
+<section id="method">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow">How it works</p>
+      <h2>Same loop, bigger system</h2>
+      <p>The spec-driven loop from Part 1 still runs every week. What's new: infrastructure is part of the spec too, and nothing reaches production except through git and the pipeline.</p>
+    </div>
+    <div class="method">
+      <div class="stage reveal"><div class="sn">STEP 01</div><div class="si">📝</div><h3>Feature spec</h3><p>Rules, limits and edge cases, written first.</p></div>
+      <div class="stage reveal"><div class="sn">STEP 02</div><div class="si">🏗️</div><h3>ARCH.md</h3><p>Which cloud pieces, and who may access what.</p></div>
+      <div class="stage st-purple reveal"><div class="sn">STEP 03</div><div class="si">🧱</div><h3>Terraform</h3><p>Plan, read, apply. Never click to create.</p></div>
+      <div class="stage st-purple reveal"><div class="sn">STEP 04</div><div class="si">🤖</div><h3>Build with AI</h3><p>Agents write code and tests; you review.</p></div>
+      <div class="stage st-amber reveal"><div class="sn">STEP 05</div><div class="si">🔁</div><h3>Pipeline</h3><p>Merge → test → build → deploy.</p></div>
+      <div class="stage st-green reveal"><div class="sn">STEP 06</div><div class="si">📟</div><h3>Operate</h3><p>Logs, alarms, and staging before production.</p></div>
+    </div>
+
+    <div class="flow-grid">
+      <div class="flow f1 reveal"><div class="n">EACH WEEK</div><div class="big">🎯</div><h3>Read the goal</h3><p>The course states the objective and acceptance criteria — not the solution.</p></div>
+      <div class="flow f2 reveal"><div class="n">EACH WEEK</div><div class="big">✏️</div><h3>Design your part</h3><p>Update your spec, <code>ARCH.md</code> and infra inventory with your decisions.</p></div>
+      <div class="flow f3 reveal"><div class="n">EACH WEEK</div><div class="big">🧱</div><h3>Build as code</h3><p>App and infrastructure, both in git, both reviewed before merge.</p></div>
+      <div class="flow f4 reveal"><div class="n">EACH WEEK</div><div class="big">🎤</div><h3>Show &amp; explain</h3><p>Demo it live, and explain how you'd know if it broke.</p></div>
+    </div>
+
+    <div class="rule reveal">
+      <div class="k">The one rule — still</div>
+      <p>You may let AI write the code — and the infrastructure — but you may not ship what you can't explain. If you can't say what a resource or permission is for, it doesn't get applied.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ROADMAP -->
+<section class="soft" id="roadmap">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow">The pipeline</p>
+      <h2>Your 8 weeks</h2>
+      <p>Weeks 13–20, four phases. Each week lists the <b>goal</b> (what to achieve), what <b>you design</b> (your call), and what you <b>ship</b> (the visible result).</p>
+    </div>
+    <div class="legend reveal">
+      <span class="lg"><span class="sw" style="background:var(--blue)"></span> Infrastructure as code</span>
+      <span class="lg"><span class="sw" style="background:var(--purple)"></span> Cloud features</span>
+      <span class="lg"><span class="sw" style="background:var(--green)"></span> Operate &amp; secure</span>
+      <span class="lg"><span class="sw" style="background:var(--amber)"></span> Demo day</span>
+    </div>
+
+    <div class="roadmap">
+      <article class="wk p-found reveal">
+        <div class="top"><span class="num">Wk 13</span><h3>Rebuild it with Terraform</h3></div>
+        <div class="meta">
+          <div class="row"><span class="lab">Goal</span><span class="val">Bring the AWS backend back after the week 12 teardown — written as <b>Terraform</b>, with remote state and safe IAM access.</span></div>
+          <div class="row"><span class="lab">Design</span><span class="val">Your resource inventory, naming and region.</span></div>
+          <div class="row"><span class="lab">Ship</span><span class="val">Backend <b>rebuilt from code</b> — destroyed and rebuilt once.</span></div>
+        </div>
+        <a class="wk-link" href="weeks/week-13.html">Open the Week 13 guide →</a>
+      </article>
+      <article class="wk p-found reveal">
+        <div class="top"><span class="num">Wk 14</span><h3>Local stack &amp; migrations</h3></div>
+        <div class="meta">
+          <div class="row"><span class="lab">Goal</span><span class="val">Run front end + backend with one <b>Docker Compose</b> command, and put the database schema under <b>migrations</b>.</span></div>
+          <div class="row"><span class="lab">Design</span><span class="val">What runs locally vs online, and your dev data setup.</span></div>
+          <div class="row"><span class="lab">Ship</span><span class="val"><b>One command</b> starts it; schema changes live in git.</span></div>
+        </div>
+        <a class="wk-link" href="weeks/week-14.html">Open the Week 14 guide →</a>
+      </article>
+      <article class="wk p-found reveal">
+        <div class="top"><span class="num">Wk 15</span><h3>CI ships the container</h3></div>
+        <div class="meta">
+          <div class="row"><span class="lab">Goal</span><span class="val">Actions tests the backend, builds the image, pushes to ECR and deploys — signing in with <b>OIDC</b>, no stored keys.</span></div>
+          <div class="row"><span class="lab">Design</span><span class="val">Which checks gate a deploy, and the role's permissions.</span></div>
+          <div class="row"><span class="lab">Ship</span><span class="val">Merge to main → backend <b>deploys itself</b>.</span></div>
+        </div>
+        <a class="wk-link" href="weeks/week-15.html">Open the Week 15 guide →</a>
+      </article>
+      <article class="wk p-front reveal">
+        <div class="top"><span class="num">Wk 16</span><h3>Import workouts from CSV (S3)</h3></div>
+        <div class="meta">
+          <div class="row"><span class="lab">Goal</span><span class="val">Users upload a CSV straight to a private <b>S3</b> bucket with a presigned link; the backend checks each row and imports.</span></div>
+          <div class="row"><span class="lab">Design</span><span class="val">File format, limits, bad rows and duplicates.</span></div>
+          <div class="row"><span class="lab">Ship</span><span class="val"><b>CSV import</b> on the live app.</span></div>
+        </div>
+        <a class="wk-link" href="weeks/week-16.html">Open the Week 16 guide →</a>
+        <span class="badge" style="background:var(--purple-soft);color:var(--purple)">feature</span>
+      </article>
+      <article class="wk p-front reveal">
+        <div class="top"><span class="num">Wk 17</span><h3>Weekly progress email</h3></div>
+        <div class="meta">
+          <div class="row"><span class="lab">Goal</span><span class="val">A scheduled <b>Lambda</b> builds each user's weekly summary and sends it with <b>SES</b> — safe to run twice.</span></div>
+          <div class="row"><span class="lab">Design</span><span class="val">Email content, timing, opt-out, and where the service key lives.</span></div>
+          <div class="row"><span class="lab">Ship</span><span class="val">A <b>weekly email</b> that sends itself.</span></div>
+        </div>
+        <a class="wk-link" href="weeks/week-17.html">Open the Week 17 guide →</a>
+        <span class="badge" style="background:var(--purple-soft);color:var(--purple)">feature</span>
+      </article>
+      <article class="wk p-back reveal">
+        <div class="top"><span class="num">Wk 18</span><h3>Watch it run</h3></div>
+        <div class="meta">
+          <div class="row"><span class="lab">Goal</span><span class="val">Structured logs, <b>CloudWatch alarms</b>, a budget in code, a runbook — then an <b>incident drill</b>.</span></div>
+          <div class="row"><span class="lab">Design</span><span class="val">Your alarm thresholds and runbook steps.</span></div>
+          <div class="row"><span class="lab">Ship</span><span class="val">Alarms that email you, and a fixed incident + postmortem.</span></div>
+        </div>
+        <a class="wk-link" href="weeks/week-18.html">Open the Week 18 guide →</a>
+        <span class="badge" style="background:var(--green-soft);color:#0b7a54">incident drill</span>
+      </article>
+      <article class="wk p-back reveal">
+        <div class="top"><span class="num">Wk 19</span><h3>Secure it &amp; add staging</h3></div>
+        <div class="meta">
+          <div class="row"><span class="lab">Goal</span><span class="val"><b>Least privilege</b>, Secrets Manager, rate limiting, dependency checks — and a <b>staging</b> environment from the same Terraform.</span></div>
+          <div class="row"><span class="lab">Design</span><span class="val">Each role's permissions, and how changes get promoted.</span></div>
+          <div class="row"><span class="lab">Ship</span><span class="val">A hardened app with staging → production.</span></div>
+        </div>
+        <a class="wk-link" href="weeks/week-19.html">Open the Week 19 guide →</a>
+      </article>
+      <article class="wk p-ship reveal">
+        <div class="top"><span class="num">Wk 20</span><h3>Demo day: destroy &amp; rebuild</h3></div>
+        <div class="meta">
+          <div class="row"><span class="lab">Goal</span><span class="val">Demo the product and how it's operated, <b>destroy and rebuild</b> from code live, reflect, then tear everything down.</span></div>
+          <div class="row"><span class="lab">Design</span><span class="val">Your demo story and what you'd build next.</span></div>
+          <div class="row"><span class="lab">Ship</span><span class="val">A live demo, a write-up, and a clean teardown.</span></div>
+        </div>
+        <a class="wk-link" href="weeks/week-20.html">Open the Week 20 guide →</a>
+        <span class="badge" style="background:var(--blue-soft);color:var(--blue)">demo day 🎉</span>
+      </article>
+    </div>
+
+    <div class="note reveal" style="margin-top:22px">
+      <span class="i">🧠</span>
+      <p><b>Same milestones, your design.</b> Everyone reaches the same goals each week, but on their own app with their own architecture. You'll defend your choices — there's no reference answer to copy.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WHERE IT RUNS -->
+<section id="deploy">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow">Where it runs</p>
+      <h2>Everything from Part 1 — plus new cloud pieces</h2>
+      <p>The front end stays on Vercel and data stays on Supabase. AWS grows from one container into a small system — and every piece of it is created by Terraform.</p>
+    </div>
+    <div class="runs">
+      <div class="run reveal"><span class="env env-online">AWS · Wk 13–15</span><h3>Backend</h3><div class="svc">→ ECR + App Runner</div><p>The same container as Part 1 — now created by Terraform and deployed by the pipeline on every merge.</p></div>
+      <div class="run reveal"><span class="env env-online">AWS · Wk 16–17</span><h3>Features</h3><div class="svc">→ S3 · Lambda · EventBridge · SES</div><p>Private file storage for imports, and a scheduled serverless function that sends the weekly email.</p></div>
+      <div class="run reveal"><span class="env env-online">AWS · Wk 18–19</span><h3>Operations</h3><div class="svc">→ CloudWatch · SNS · Secrets Manager</div><p>Logs, alarms to your inbox, secrets kept out of code — and a second, staging copy of it all.</p></div>
+    </div>
+    <div class="note reveal" style="margin-top:16px">
+      <span class="i">🧱</span>
+      <p><b>Rule for Part 2:</b> if it exists in AWS, it exists in your Terraform code. The only exceptions are the state bucket (created once in week 13) and secret <em>values</em>, which you set by hand so they never appear in git.</p>
+    </div>
+  </div>
+</section>
+
+<!-- STACK -->
+<section class="soft" id="stack">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow">The stack</p>
+      <h2>New tools for Part 2</h2>
+      <p>On top of everything from Part 1. Each has a clear job. Tap a card to open its docs.</p>
+    </div>
+    <div class="lib-grid">
+      <a class="lib reveal" href="https://developer.hashicorp.com/terraform/tutorials/aws-get-started" target="_blank" rel="noopener">
+        <div class="h"><h3>Terraform</h3><span class="when" style="background:var(--blue)">Wk 13+</span></div>
+        <p>Describe your AWS resources in code. Plan shows what will change; apply makes it so; destroy removes it all. <span class="arrow">→</span></p>
+      </a>
+      <a class="lib reveal" href="https://docs.docker.com/compose/" target="_blank" rel="noopener">
+        <div class="h"><h3>Docker Compose</h3><span class="when" style="background:var(--blue)">Wk 14</span></div>
+        <p>Start several containers together with one command — your whole stack on your laptop. <span class="arrow">→</span></p>
+      </a>
+      <a class="lib reveal" href="https://supabase.com/docs/guides/deployment/database-migrations" target="_blank" rel="noopener">
+        <div class="h"><h3>Supabase CLI &amp; migrations</h3><span class="when" style="background:var(--blue)">Wk 14+</span></div>
+        <p>Every database change as a SQL file in git — reviewable, repeatable, and applied the same way everywhere. <span class="arrow">→</span></p>
+      </a>
+      <a class="lib reveal" href="https://docs.github.com/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services" target="_blank" rel="noopener">
+        <div class="h"><h3>GitHub Actions + OIDC</h3><span class="when" style="background:var(--blue)">Wk 15+</span></div>
+        <p>Let your pipeline sign in to AWS with short-lived credentials — no access keys stored in GitHub. <span class="arrow">→</span></p>
+      </a>
+      <a class="lib reveal" href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html" target="_blank" rel="noopener">
+        <div class="h"><h3>Amazon S3</h3><span class="when" style="background:var(--purple)">Wk 16</span></div>
+        <p>Object storage for uploads. Private buckets, presigned links and automatic clean-up rules. <span class="arrow">→</span></p>
+      </a>
+      <a class="lib reveal" href="https://docs.aws.amazon.com/lambda/latest/dg/welcome.html" target="_blank" rel="noopener">
+        <div class="h"><h3>Lambda · EventBridge · SES</h3><span class="when" style="background:var(--purple)">Wk 17</span></div>
+        <p>A function that runs only when triggered, a scheduler to trigger it weekly, and AWS's email service. <span class="arrow">→</span></p>
+      </a>
+      <a class="lib reveal" href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html" target="_blank" rel="noopener">
+        <div class="h"><h3>CloudWatch &amp; SNS</h3><span class="when" style="background:var(--green)">Wk 18</span></div>
+        <p>Logs, metrics and alarms — and SNS to deliver those alarms to your inbox. <span class="arrow">→</span></p>
+      </a>
+      <a class="lib reveal" href="https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html" target="_blank" rel="noopener">
+        <div class="h"><h3>IAM &amp; Secrets Manager</h3><span class="when" style="background:var(--green)">Wk 13, 19</span></div>
+        <p>Who may do what in your account, and a safe home for keys and passwords outside your code. <span class="arrow">→</span></p>
+      </a>
+    </div>
+    <div class="note reveal warn" style="margin-top:18px">
+      <span class="i">💳</span>
+      <p><b>Cost &amp; safety:</b> AWS stays switched on for eight weeks this time. Set (or re-check) your <b>budget alert in week 13</b> before creating anything, keep everything at the smallest size, pause staging when idle, and <b>tear it all down</b> in week 20. Never use root access keys, and never commit secrets.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ARTIFACTS -->
+<section>
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow">Your artifacts</p>
+      <h2>What you'll create and keep</h2>
+      <p>The starter kit gives you skeletons and templates. What goes inside them is yours.</p>
+    </div>
+    <div class="grid3">
+      <div class="out reveal"><div class="ic" style="background:var(--blue-soft)">🧱</div><h3><code>infra/</code></h3><p>Your Terraform code: every AWS resource, role and alarm — enough to rebuild the whole system from nothing.</p></div>
+      <div class="out reveal"><div class="ic" style="background:var(--purple-soft)">📄</div><h3>Feature specs</h3><p>One <code>SPEC-feature.md</code> per feature, with the rules decided before the build.</p></div>
+      <div class="out reveal"><div class="ic" style="background:var(--green-soft)">📟</div><h3><code>RUNBOOK.md</code> + postmortem</h3><p>Where to look and what to try when things break — and the write-up of the incident you fixed.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ASSESSMENT -->
+<section class="soft">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow">How you're marked</p>
+      <h2>Marked for running it, not just building it</h2>
+      <p>Getting something deployed once is no longer enough. What counts is whether it's repeatable, safe, observable — and whether you understand every piece.</p>
+    </div>
+    <div class="split">
+      <div class="panel reveal">
+        <div class="ph">What trainers look for</div>
+        <div class="abar"><div class="l"><span>Infrastructure as code</span><span>25%</span></div><div class="track"><div class="fill" style="width:25%;background:var(--blue)"></div></div><small>Everything in Terraform, plans read before applying, and a working destroy-and-rebuild.</small></div>
+        <div class="abar"><div class="l"><span>Features &amp; specs</span><span>20%</span></div><div class="track"><div class="fill" style="width:20%;background:var(--purple)"></div></div><small>CSV import and weekly email working, with clear specs and tests.</small></div>
+        <div class="abar"><div class="l"><span>Explain what you built</span><span>20%</span></div><div class="track"><div class="fill" style="width:20%;background:var(--cyan)"></div></div><small>You can explain any resource, role or pipeline step — including where the AI was wrong.</small></div>
+        <div class="abar"><div class="l"><span>Operations &amp; security</span><span>20%</span></div><div class="track"><div class="fill" style="width:20%;background:var(--green)"></div></div><small>Alarms, runbook, incident drill, least privilege, and secrets handled properly.</small></div>
+        <div class="abar"><div class="l"><span>Pipeline &amp; git hygiene</span><span>15%</span></div><div class="track"><div class="fill" style="width:15%;background:var(--amber)"></div></div><small>Every change through a PR, tests gating deploys, and no secrets in history.</small></div>
+      </div>
+      <div class="panel reveal">
+        <div class="ph">Friday demo — 5 minutes</div>
+        <ul class="demo">
+          <li><span class="s">1</span> What the goal was</li>
+          <li><span class="s">2</span> The design choice I made</li>
+          <li><span class="s">3</span> Show it working — live</li>
+          <li><span class="s">4</span> How I'd know if it broke</li>
+          <li><span class="s">5</span> One thing the AI got wrong</li>
+        </ul>
+        <div style="padding:16px 22px;color:var(--body);font-size:.9rem;border-top:1px solid var(--line)">Show the running app, the Terraform and the pipeline — talk us through it, don't read slides.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SETUP -->
+<section id="setup">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow">Get set up</p>
+      <h2>Before Week 13</h2>
+      <p>Part 2 builds directly on Part 1. Make sure your foundation is solid, so week 13 is about Terraform, not catching up.</p>
+    </div>
+    <div class="start-grid">
+      <div class="reveal">
+        <h3 style="font-size:1.15rem;margin-bottom:14px">✅ Your checklist</h3>
+        <ul class="check">
+          <li><span class="tick">✓</span> <b>Part 1 finished:</b> front end on Vercel, Gmail login + data on Supabase, backend container that ran on AWS.</li>
+          <li><span class="tick">✓</span> Your repo is clean, and your week 12 <code>WRITEUP.md</code> is committed.</li>
+          <li><span class="tick">✓</span> Your <b>AWS account</b> is still open, with a budget alert set. (Your org may provide one — ask.)</li>
+          <li><span class="tick">✓</span> <b>Terraform</b> installed (<code>terraform -version</code> works).</li>
+          <li><span class="tick">✓</span> <b>Supabase CLI</b> installed, and Docker Desktop still working.</li>
+          <li><span class="tick">✓</span> A second, free <b>Supabase dev project</b> for safe testing.</li>
+        </ul>
+      </div>
+      <div class="panel reveal" style="padding:22px 24px">
+        <h3 style="font-size:1.15rem;margin-bottom:8px">👋 Kick-off session — 90 min</h3>
+        <div class="kick">
+          <div class="kr"><span class="kt">0–10</span><span>Welcome back: what Part 2 adds, and what "operating" a product means.</span></div>
+          <div class="kr"><span class="kt">10–30</span><span>Infrastructure as code in plain words — and why we tore everything down in week 12.</span></div>
+          <div class="kr"><span class="kt">30–50</span><span>Live demo: write a resource, read the plan, apply, destroy, rebuild.</span></div>
+          <div class="kr"><span class="kt">50–65</span><span>AWS safety: root vs IAM user, MFA, budgets, never committing state or secrets.</span></div>
+          <div class="kr"><span class="kt">65–80</span><span>Tour of the Part 2 starter kit and how it drops into your repo.</span></div>
+          <div class="kr"><span class="kt">80–90</span><span>Week 13 goal, how to ask for help, and the Friday demo format.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="reveal" style="margin-top:34px">
+      <h3 style="font-size:1.2rem;margin-bottom:6px">📦 Grab the Part 2 starter kit</h3>
+      <p style="color:var(--body);font-size:.98rem;margin-bottom:18px;max-width:60ch">Not a new project — an add-on you copy into your existing Part 1 repo. Skeletons and templates to start from; read every line before you use it.</p>
+      <div class="lib-grid">
+        <a class="lib" href="assets/part-2-starter.zip" download>
+          <div class="h"><h3>Part 2 starter kit</h3><span class="when" style="background:var(--green)">.zip · download</span></div>
+          <p>A Terraform skeleton (<code>infra/</code>), a <code>docker-compose.yml</code>, the image-build workflow, a sample CSV with bad rows, and the Part 2 doc templates.</p>
+          <p style="margin-top:12px"><span class="arrow">Download the kit →</span></p>
+        </a>
+        <a class="lib" href="https://github.com/Code-Impact/code-impact-academy/tree/main/part-2/assets/part-2-starter" target="_blank" rel="noopener">
+          <div class="h"><h3>Browse it on GitHub</h3><span class="when" style="background:var(--ink)">repo</span></div>
+          <p>Prefer to look before you download? Read the Terraform files, the workflow and the templates straight from GitHub.</p>
+          <p style="margin-top:12px"><span class="arrow">Open the folder →</span></p>
+        </a>
+        <a class="lib" href="https://github.com/Code-Impact/code-impact-academy/blob/main/part-2/assets/part-2-starter/docs/SPEC-feature.md" target="_blank" rel="noopener">
+          <div class="h"><h3><code>SPEC-feature.md</code> template</h3><span class="when" style="background:var(--purple)">per feature</span></div>
+          <p>A short spec for one feature: the user story, rules and limits, edge cases, data changes, cloud pieces and acceptance checks.</p>
+          <p style="margin-top:12px"><span class="arrow">Read the template →</span></p>
+        </a>
+        <a class="lib" href="https://github.com/Code-Impact/code-impact-academy/blob/main/part-2/assets/part-2-starter/docs/RUNBOOK.md" target="_blank" rel="noopener">
+          <div class="h"><h3><code>RUNBOOK.md</code> template</h3><span class="when" style="background:var(--green)">week 18</span></div>
+          <p>How you'd notice, where to look and what to try first — for each way your system can fail.</p>
+          <p style="margin-top:12px"><span class="arrow">Read the template →</span></p>
+        </a>
+      </div>
+    </div>
+
+    <div class="rule reveal">
+      <div class="k">The mindset</div>
+      <p>Building it was the start. Real engineers can rebuild it, ship it safely, see when it's sick, and fix it calmly. Every week: decide, direct, understand — and operate.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="#top" style="margin-right:0">
+      <svg class="logo" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <path d="M16 24c0-5 3.6-9 8-9s8 4 8 9-3.6 9-8 9c-3 0-5-1.8-6.4-4" stroke="url(#lg)" stroke-width="5" stroke-linecap="round" fill="none"/>
+      </svg>
+      <span class="bt"><b>Software Development &amp; Cloud Engineering Bootcamp</b><span>Part 2 · Cloud &amp; features</span></span>
+    </a>
+    <p>Part 2 · weeks 13–20 · <a href="../index.html" style="color:var(--blue);text-decoration:none;font-weight:600">← Part 1</a></p>
+  </div>
+</footer>
+
+<script>
+  const btn = document.getElementById('menuBtn');
+  const links = document.getElementById('navLinks');
+  btn.addEventListener('click', () => {
+    const open = links.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  links.addEventListener('click', e => {
+    if (e.target.tagName === 'A'){ links.classList.remove('open'); btn.setAttribute('aria-expanded','false'); }
+  });
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(en => { if (en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
+  }, { threshold:0.12, rootMargin:'0px 0px -40px 0px' });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+  const videoBox = document.getElementById('videoBox');
+  if (videoBox){
+    const vid = videoBox.querySelector('.video-el');
+    const facade = videoBox.querySelector('.facade');
+    facade.addEventListener('click', () => {
+      videoBox.classList.add('playing');
+      vid.setAttribute('controls', '');
+      vid.play();
+    });
+    vid.addEventListener('ended', () => {
+      vid.removeAttribute('controls');
+      vid.currentTime = 0;
+      videoBox.classList.remove('playing');
+    });
+  }
+</script>
+</body>
+</html>
